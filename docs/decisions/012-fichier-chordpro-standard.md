@@ -1,6 +1,6 @@
 # 012 — Le prompteur de scène lit un fichier ChordPro standard, qui appartient à arr
 
-Date : 24 novembre 2026. État : en vigueur.
+Date : 24 novembre 2026, complétée le 3 décembre pour le rappel du manche. État : en vigueur.
 
 ## Contexte
 
@@ -40,3 +40,25 @@ les paroles rangées par section.
 
 - Un lecteur qui ne dessine pas les grilles en montre les lignes comme du texte.
 - Ce que le prompteur fait du fichier ne se vérifie pas ici : il dépend du lecteur.
+
+## Complément du 3 décembre 2026 : le rappel du manche
+
+Pour improviser, le bassiste veut voir en tête du fichier les notes de la gamme sur son manche.
+
+| Moyen | Pourquoi pas, ou pourquoi |
+|---|---|
+| une section `{start_of_tab}` | l'environnement prévu pour un dessin à chasse fixe, mais une section sans mesures : le prompteur de namfoop lui donne une part de `{duration}` et décale la carte des mesures que suit `arr play --clock` |
+| un script qui ajoute le rappel à la copie vers le prompteur | perdu à chaque `arr chordpro` ; la tonalité jouée est connue ici |
+| des `{comment}` avant le premier passage | retenu : standard, rattachés au premier passage, aucune mesure comptée |
+
+- **Le rappel ne s'écrit que pour un instrument déclaré** (`[neck]` d'`audio.toml` : cordes et
+  nombre de cases). Sans lui, le fichier est celui d'avant, à l'octet près.
+- **Gamme majeure ou mineure naturelle de la tonalité jouée**, pentatonique en majuscules, les
+  deux autres notes en minuscules, `■` devant la tonique : une seule couleur suffit à les
+  distinguer.
+- **Chaque ligne commence par un caractère et ne porte aucun crochet** : le lecteur rogne les
+  lignes à gauche et lit les crochets comme des accords.
+- **Un commentaire vide suit le rappel** : le lecteur rattache ces lignes au premier passage,
+  et sans lui le manche touche la première ligne de mesures.
+- Un lecteur à police proportionnelle montre le rappel désaligné ; sa largeur (quatre colonnes
+  par case) se règle par le nombre de cases.

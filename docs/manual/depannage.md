@@ -56,6 +56,8 @@ les trois commandes de diagnostic.
 | `sheet.toml est mal écrit` | une faute de syntaxe dans le fichier (guillemet, crochet) | corriger la ligne indiquée, ou `arr sheet --reset` pour repartir de la proposition |
 | l'antisèche ne suit plus le projet (sections ou accords refaits) | `sheet.toml` existe : il fait foi et n'est jamais réécrit | `arr sheet --reset`, l'ancien fichier reste dans `trash/` |
 | les accords proposés sont faux ou la tonalité aussi | ils viennent de la transcription et de la détection de tonalité | les corriger dans `sheet.toml` (`arr sheet --edit`) |
+| `[neck] de … est mal écrit` (`arr chordpro`) | l'instrument du rappel du manche n'est pas lisible dans `audio.toml` | `strings = "E A D G"`, de la plus grave à la plus aiguë, et `frets` entre 1 et 24 ; ou retirer `[neck]` pour un fichier sans rappel |
+| le rappel du manche est coupé à droite sur le prompteur | il est plus large que la place laissée au texte | baisser `frets` dans `[neck]` d'`audio.toml` (quatre colonnes par case), puis `arr chordpro` |
 | `pas d'accords : lance arr transcribe` (`arr chordpro`) | le morceau n'est pas transcrit | `arr transcribe` |
 | `pas de grille de mesures : lance arr analyze` | la transcription n'a pas de temps, et `arr analyze` n'a pas tourné | `arr analyze` |
 | `aucune section ne couvre une mesure` | les sections sont absentes ou toutes plus courtes qu'une mesure | `arr sections list`, puis `arr sections set` |

@@ -325,3 +325,74 @@ def test_beats_heard_twice_do_not_break_the_steady_meter_of_the_file(tmp_path, m
     assert runner.invoke(app, ["chordpro"]).exit_code == 0
     text = (p.root / "export/night-drive.cho").read_text()
     assert [line for line in text.splitlines() if line.startswith("{time")] == ["{time: 4/4}"]
+
+
+NECK = """\
+Cm · ■ tonique C · penta Eb F G Bb · + d ab
+G G  │ab─│───│Bb─│───│■C─│───│d──│Eb─│───│F──│───│G──│
+D d  │Eb─│───│F──│───│G──│ab─│───│Bb─│───│■C─│───│d──│
+A ·  │Bb─│───│■C─│───│d──│Eb─│───│F──│───│G──│ab─│───│
+E ·  │F──│───│G──│ab─│───│Bb─│───│■C─│───│d──│Eb─│───│
+B ·  │■C─│───│d──│Eb─│───│F──│───│G──│ab─│───│Bb─│───│
+fr     1   2   3   4   5   6   7   8   9   10  11  12"""
+
+
+def test_the_neck_shows_the_scale_of_the_key_string_by_string():
+    assert chordpro.neck("Cm", "B E A D G".split(), 12) == NECK.split("\n")
+    # une tonalité à dièses, majeure : ses altérations, sa pentatonique, sa tonique à vide
+    sharp = chordpro.neck("E", "E A D G".split(), 5)
+    assert sharp[0] == "E · ■ tonique E · penta F# G# B C# · + a d#"
+    assert sharp[-2] == "E ■E │───│F#─│───│G#─│a──│" and sharp[1] == "G ·  │G#─│a──│───│B──│───│"
+    assert all(line == line.strip() and "[" not in line for line in sharp)
+    assert chordpro.neck("", ["E"], 12) == [] and chordpro.neck("H", ["E"], 12) == []
+
+
+def test_the_reminder_opens_the_file_without_adding_a_bar():
+    passages, lyrics = reference_passages()
+    blocks = chordpro.layout(passages, lyrics, "Em", 0)
+    head = {"project": "le-phare", "title": "Le Phare", "artist": "Les Balises", "key": "Em", "tempo": 124}
+    head["duration"] = chordpro.duration(passages)
+    plain = chordpro.write(head, blocks, 4)
+    written = chordpro.write(head | {"neck": ["Em · rappel", "E ■E │"]}, blocks, 4)
+    reminder = "\n{comment: Em · rappel}\n{comment: E ■E │}\n{comment:}\n"  # une ligne vide le sépare de la grille
+    assert "{duration: 1:36}\n" + reminder + "\n{comment: basse seule" in written
+    assert written.replace(reminder, "") == plain
+
+
+def test_a_declared_instrument_gets_its_reminder_in_the_played_key(tmp_path, monkeypatch):
+    from arr import studio
+
+    p = transcribed(tmp_path, monkeypatch)
+    monkeypatch.setattr(studio, "CONFIG", tmp_path / "audio.toml")
+    assert "rappel du manche" not in runner.invoke(app, ["chordpro"]).output
+    plain = (p.root / "export/night-drive.cho").read_text()
+    assert "{comment:" not in plain
+
+    studio.CONFIG.write_text('[neck]\nstrings = "B E A D G"\nfrets = 17\n')
+    out = runner.invoke(app, ["chordpro"]).output
+    written = (p.root / "export/night-drive.cho").read_text()
+    assert "rappel du manche B E A D G, 17 cases" in out
+    assert "{duration: 0:04}\n\n{comment: Dm · ■ tonique D · penta F G A C · + e bb}\n{comment: G G  │" in written
+    assert written.count("{comment:") == 8 and "{comment:}\n\n{start_of_grid" in written and "x_" not in written
+    kept = "\n".join(line for line in written.split("\n") if "{comment:" not in line)
+    assert kept == plain.replace("{duration: 0:04}\n", "{duration: 0:04}\n\n")  # ni grille ni mesure de plus
+    assert "■ tonique D" in runner.invoke(app, ["chordpro", "--show"]).output
+
+    (p.root / "sheet.toml").write_text('key = "Dm"\ntranspose = -2\n')
+    runner.invoke(app, ["chordpro"])
+    assert "{comment: Cm · ■ tonique C · penta Eb F G Bb · + d ab}" in (p.root / "export/night-drive.cho").read_text()
+
+
+@pytest.mark.parametrize(
+    "setting", ['strings = "E A D H"', 'strings = "E A D G"\nfrets = 40', "frets = 12", 'frets = "x"']
+)
+def test_an_instrument_badly_declared_is_refused(tmp_path, monkeypatch, setting):
+    from arr import studio
+
+    transcribed(tmp_path, monkeypatch)
+    monkeypatch.setattr(studio, "CONFIG", tmp_path / "audio.toml")
+    studio.CONFIG.write_text(f"[neck]\n{setting}\n")
+    result = runner.invoke(app, ["chordpro"])
+    assert (
+        result.exit_code != 0 and "[neck]" in str(result.exception) and 'strings = "E A D G"' in str(result.exception)
+    )

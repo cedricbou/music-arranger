@@ -3,18 +3,28 @@
 Le format suit ChordPro 6 sans directive propre à un lecteur : `{start_of_grid}` par passage,
 quatre mesures par ligne, une case par temps, les paroles chantées sur ces mesures après la
 dernière barre. Une mesure d'une autre longueur a sa propre grille, entre deux `{time}`.
+
+Le rappel du manche, s'il est demandé, ouvre le fichier en commentaires : les notes de la gamme
+de la tonalité, corde par corde. Chaque ligne commence par un caractère et ne porte aucun
+crochet : un prompteur qui rogne les lignes et lit les crochets comme des accords l'affiche tel quel.
 """
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 
-from arr.sheet import chord_name, transpose
+from arr.sheet import FLAT_KEYS, FLATS, NOTE, SHARPS, _pitch, chord_name, transpose
 from arr.structure import Passage
 
 PER_LINE = 4
 NO_CHORD = "N.C."  # le « pas d'accord » que reconnaît ChordPro
+CELL = 3  # largeur d'une case du rappel du manche
+TONIC = "■"
+# demi-tons au-dessus de la tonique : (pentatonique, les deux autres notes de la gamme)
+MAJOR_SCALE = ((0, 2, 4, 7, 9), (5, 11))
+MINOR_SCALE = ((0, 3, 5, 7, 10), (2, 8))
 
 
 @dataclass
@@ -141,18 +151,65 @@ def layout(passages: list[Passage], lyrics: dict[str, list], key: str, shift: in
     return blocks
 
 
+def neck(key: str, strings: list[str], frets: int) -> list[str]:
+    """Le rappel du manche pour une tonalité courte (« Cm », « F# ») ; rien si elle ne se lit pas.
+
+    Une ligne par corde, la plus aiguë en haut (`strings` va de la plus grave à la plus aiguë),
+    une case par frette entre deux barres. Gamme majeure, ou mineure naturelle pour une
+    tonalité en « m » : pentatonique en majuscules, les deux autres notes en minuscules, « ■ »
+    devant la tonique ; les altérations s'écrivent comme dans la tonalité.
+    """
+    minor = key.endswith("m")
+    root = key[:-1] if minor else key
+    if not re.fullmatch(NOTE, root):
+        return []
+    names = FLATS if key in FLAT_KEYS else SHARPS
+    tonic = _pitch(root)
+    penta, more = MINOR_SCALE if minor else MAJOR_SCALE
+
+    def cell(pitch: int, pad: str) -> str:
+        degree = (pitch - tonic) % 12
+        if degree == 0:
+            name = TONIC + names[pitch]
+        elif degree in penta:
+            name = names[pitch]
+        else:
+            name = names[pitch].lower() if degree in more else ""
+        return name.ljust(CELL, pad)
+
+    def named(degrees: tuple[int, ...]) -> list[str]:
+        return [names[(tonic + d) % 12] for d in degrees]
+
+    legend = f"{key} · {TONIC} tonique {names[tonic]} · penta {' '.join(named(penta[1:]))}"
+    out = [f"{legend} · + {' '.join(n.lower() for n in named(more))}"]
+    for string in reversed(strings):
+        nut = cell(_pitch(string), " ")
+        played = "".join(cell((_pitch(string) + fret) % 12, "─") + "│" for fret in range(1, frets + 1))
+        out.append(f"{string:<2}{nut if nut.strip() else '·'.ljust(CELL)}│{played}")
+    numbers = "".join(f"{fret:<{CELL + 1}}" for fret in range(1, frets + 1))
+    out.append(f"{'fr':<{CELL + 4}}{numbers}".rstrip())
+    return out
+
+
 def duration(passages: list[Passage]) -> str:
     seconds = round(sum(b[1] - b[0] for p in passages for b in p.bars))
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
 def write(head: dict, blocks: list[Block], usual: int) -> str:
-    """Le texte du fichier. `head` : project, title, artist, key, tempo, duration (vides omis)."""
+    """Le texte du fichier. `head` : project, title, artist, key, tempo, duration (vides omis).
+
+    `head["neck"]`, s'il est là, donne les lignes du rappel du manche : des commentaires avant
+    le premier passage, qu'un prompteur montre sans les compter comme des mesures. Un
+    commentaire vide les suit : le prompteur les rattache au premier passage, sans cela collés à lui.
+    """
     out = [f"# written by arr — {head['project']}"]
     for directive in ("title", "artist", "key", "tempo"):
         if head.get(directive):
             out.append(f"{{{directive}: {head[directive]}}}")
     out += [f"{{time: {usual}/4}}", f"{{duration: {head['duration']}}}"]
+    if head.get("neck"):
+        out += ["", *(f"{{comment: {line}}}" for line in head["neck"]), "{comment:}"]
     for block in blocks:
         out.append("")
         label = block.name.replace('"', "'")
