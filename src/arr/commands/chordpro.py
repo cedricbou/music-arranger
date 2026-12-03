@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 
 import typer
 
 from arr import chordpro as cho
-from arr import lyrics, structure
+from arr import lyrics, structure, studio
 from arr import sheet as sheets
 from arr.app import LYRICS, LYRICS_TIMES, app
 from arr.commands._screen import song_chart
@@ -24,6 +25,19 @@ def played_key(p: Project) -> tuple[str, int]:
         return sheets.key_name(str(p.song.get("key", ""))), 0
     seen = sheets.played(written)
     return seen["key"], seen["transpose"]
+
+
+def neck_setting() -> tuple[list[str], int] | None:
+    """L'instrument du rappel du manche : `[neck]` d'audio.toml, ou None s'il n'est pas déclaré."""
+    wanted = studio.user_settings().get("neck")
+    if wanted is None:
+        return None
+    strings = str(wanted.get("strings", "")).split() if isinstance(wanted, dict) else []
+    frets = wanted.get("frets", 12) if strings else 0
+    if not (all(re.fullmatch(sheets.NOTE, s) for s in strings) and type(frets) is int and 1 <= frets <= 24):
+        how = 'strings = "E A D G" (de la plus grave à la plus aiguë) et frets = 12 (de 1 à 24)'
+        raise ProjectError(f"[neck] de {studio.CONFIG} est mal écrit : écris {how}")
+    return strings, frets
 
 
 def song_lyrics(p: Project, passages: list[structure.Passage]) -> tuple[dict, list[str], str]:
@@ -94,6 +108,9 @@ def prepare(p: Project) -> tuple[dict, list[cho.Block], int, list[str], str]:
         "duration": cho.duration(passages),
     }
     sources = f"structure de l'original · accords de la transcription · {source}"
+    if (neck := neck_setting()) and (lines := cho.neck(key, *neck)):
+        head["neck"] = lines
+        sources += f" · rappel du manche {' '.join(neck[0])}, {neck[1]} cases"
     return head, blocks, cho.meter(passages), warnings, sources
 
 
@@ -149,6 +166,8 @@ def show(head: dict, blocks: list[cho.Block], usual: int) -> None:
     console.print(
         f"[bold]{escape(head['title'])}[/] · {head['key']} · ♩{head['tempo']} · {usual}/4 · {head['duration']}"
     )
+    for line in head.get("neck", []):
+        console.print(f"  [yellow]{escape(line)}[/]")
     width = max(len(bar) for b in blocks for g in b.grids for bars, _ in g.lines for bar in bars) + 2
 
     def cell(bar: str) -> str:
@@ -177,6 +196,9 @@ def chordpro(
     une case par temps, les paroles chantées sur ces mesures en repère après la dernière
     barre. Le fichier est dans la tonalité jouée (`transpose` de sheet.toml) et se réécrit
     en entier à chaque appel : c'est le projet qu'on corrige, jamais le fichier.
+
+    Avec un instrument déclaré dans `[neck]` d'audio.toml, le fichier commence par un rappel
+    du manche : les notes de la gamme de cette tonalité, corde par corde.
     """
     p = Project.find()
     head, blocks, usual, warnings, sources = prepare(p)

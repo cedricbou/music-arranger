@@ -302,6 +302,13 @@ Night Drive → export/night-drive.cho   Dm · ♩121 · 4/4 · 74 mesures · 2:
   passage. Il faut une balise par section, dans le même ordre ; sinon le fichier est écrit
   sans paroles et la commande le signale.
 - **La tonalité** est celle que joue le groupe : le `transpose` de `sheet.toml` s'il existe.
+- **Un rappel du manche** ouvre le fichier si vous avez déclaré votre instrument dans `[neck]`
+  d'`audio.toml` ([Audio en direct](audio.md)) : une ligne par corde, la plus aiguë en haut, une
+  case entre deux barres par frette, et les notes de la gamme de la tonalité jouée. La
+  pentatonique est en majuscules, les deux autres notes de la gamme en minuscules, `■` précède
+  la tonique. Gamme majeure, ou mineure naturelle. Ce sont des commentaires : le prompteur les
+  montre au-dessus du premier passage sans les compter comme des mesures. Sans `[neck]`, pas
+  de rappel.
 - **Le fichier appartient à arr** : chaque appel le réécrit en entier. Corrigez le projet
   (sections, paroles, transposition), jamais le fichier. Copiez-le ensuite vous-même sur le
   prompteur.

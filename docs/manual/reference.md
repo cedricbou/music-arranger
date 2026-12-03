@@ -422,6 +422,8 @@ arr chordpro [OPTIONS]
 
 Une grille d'accords standard par passage, dans l'ordre joué : quatre mesures par ligne, une case par temps, les paroles chantées sur ces mesures en repère après la dernière barre. Le fichier est dans la tonalité jouée (`transpose` de sheet.toml) et se réécrit en entier à chaque appel : c'est le projet qu'on corrige, jamais le fichier.
 
+Avec un instrument déclaré dans `[neck]` d'audio.toml, le fichier commence par un rappel du manche : les notes de la gamme de cette tonalité, corde par corde.
+
 | Option | Défaut | Rôle |
 |---|---|---|
 | `--show` | non | Montre le morceau ici, passage par passage, sans l'écrire. |

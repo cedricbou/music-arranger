@@ -75,7 +75,7 @@ Pour rester durablement sur une version, la variable d'environnement
 | Quoi | Où | Pour le déplacer |
 |---|---|---|
 | modèles et moteurs | `~/.local/share/arr` | variable d'environnement `ARR_HOME` |
-| réglages audio | `~/.config/arr/audio.toml` | variable d'environnement `ARR_AUDIO` |
+| réglages audio, MIDI et instrument | `~/.config/arr/audio.toml` | variable d'environnement `ARR_AUDIO` |
 | vos projets | où vous lancez `arr init` ou `arr capture` | ce sont de simples dossiers |
 
 ## Réseau et vie privée

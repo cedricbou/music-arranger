@@ -50,6 +50,10 @@ player = ""              # fragment du nom du lecteur multimédia ; "" = celui q
 [midi]
 port = ""                # fragment du nom du port MIDI, ou son adresse ; "" = le premier port matériel
 channel = 1              # canal des messages envoyés aux pédales
+
+[neck]
+strings = "B E A D G"    # les cordes de votre instrument, de la plus grave à la plus aiguë
+frets = 17               # jusqu'à quelle case dessiner le rappel du manche
 ```
 
 | Clé | Valeurs | Sans réglage |
@@ -65,6 +69,8 @@ channel = 1              # canal des messages envoyés aux pédales
 | `capture.player` | fragment du nom d'un lecteur multimédia (`vlc`, `firefox`), ou `""` | le seul lecteur ouvert, ou celui qui joue |
 | `midi.port` | fragment d'un nom de port MIDI, son adresse (`20:0`), ou `""` | le premier port matériel |
 | `midi.channel` | un canal de 1 à 16 | `1` |
+| `neck.strings` | les notes à vide, séparées par des espaces (`"E A D G"`) | pas de rappel du manche dans le fichier du prompteur |
+| `neck.frets` | un nombre de cases, de 1 à 24 | `12` |
 
 Les trois valeurs de `capture.source` :
 
