@@ -200,7 +200,8 @@ def write(head: dict, blocks: list[Block], usual: int) -> str:
     """Le texte du fichier. `head` : project, title, artist, key, tempo, duration (vides omis).
 
     `head["neck"]`, s'il est là, donne les lignes du rappel du manche : des commentaires avant
-    le premier passage, qu'un prompteur montre sans les compter comme des mesures.
+    le premier passage, qu'un prompteur montre sans les compter comme des mesures. Un
+    commentaire vide les suit : le prompteur les rattache au premier passage, sans cela collés à lui.
     """
     out = [f"# written by arr — {head['project']}"]
     for directive in ("title", "artist", "key", "tempo"):
@@ -208,7 +209,7 @@ def write(head: dict, blocks: list[Block], usual: int) -> str:
             out.append(f"{{{directive}: {head[directive]}}}")
     out += [f"{{time: {usual}/4}}", f"{{duration: {head['duration']}}}"]
     if head.get("neck"):
-        out += ["", *(f"{{comment: {line}}}" for line in head["neck"])]
+        out += ["", *(f"{{comment: {line}}}" for line in head["neck"]), "{comment:}"]
     for block in blocks:
         out.append("")
         label = block.name.replace('"', "'")

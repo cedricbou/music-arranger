@@ -58,5 +58,7 @@ Pour improviser, le bassiste veut voir en tête du fichier les notes de la gamme
   distinguer.
 - **Chaque ligne commence par un caractère et ne porte aucun crochet** : le lecteur rogne les
   lignes à gauche et lit les crochets comme des accords.
+- **Un commentaire vide suit le rappel** : le lecteur rattache ces lignes au premier passage,
+  et sans lui le manche touche la première ligne de mesures.
 - Un lecteur à police proportionnelle montre le rappel désaligné ; sa largeur (quatre colonnes
   par case) se règle par le nombre de cases.

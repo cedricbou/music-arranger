@@ -354,8 +354,9 @@ def test_the_reminder_opens_the_file_without_adding_a_bar():
     head["duration"] = chordpro.duration(passages)
     plain = chordpro.write(head, blocks, 4)
     written = chordpro.write(head | {"neck": ["Em · rappel", "E ■E │"]}, blocks, 4)
-    lead = "{duration: 1:36}\n\n{comment: Em · rappel}\n{comment: E ■E │}\n\n{comment: basse seule"
-    assert lead in written and written.replace("\n{comment: Em · rappel}\n{comment: E ■E │}\n", "") == plain
+    reminder = "\n{comment: Em · rappel}\n{comment: E ■E │}\n{comment:}\n"  # une ligne vide le sépare de la grille
+    assert "{duration: 1:36}\n" + reminder + "\n{comment: basse seule" in written
+    assert written.replace(reminder, "") == plain
 
 
 def test_a_declared_instrument_gets_its_reminder_in_the_played_key(tmp_path, monkeypatch):
@@ -372,7 +373,7 @@ def test_a_declared_instrument_gets_its_reminder_in_the_played_key(tmp_path, mon
     written = (p.root / "export/night-drive.cho").read_text()
     assert "rappel du manche B E A D G, 17 cases" in out
     assert "{duration: 0:04}\n\n{comment: Dm · ■ tonique D · penta F G A C · + e bb}\n{comment: G G  │" in written
-    assert written.count("{comment:") == 7 and "x_" not in written
+    assert written.count("{comment:") == 8 and "{comment:}\n\n{start_of_grid" in written and "x_" not in written
     kept = "\n".join(line for line in written.split("\n") if "{comment:" not in line)
     assert kept == plain.replace("{duration: 0:04}\n", "{duration: 0:04}\n\n")  # ni grille ni mesure de plus
     assert "■ tonique D" in runner.invoke(app, ["chordpro", "--show"]).output
