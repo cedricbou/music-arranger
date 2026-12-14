@@ -7,10 +7,11 @@ import tomllib
 
 import typer
 
+from arr import audio, lyrics, structure, studio
 from arr import chordpro as cho
-from arr import lyrics, structure, studio
 from arr import sheet as sheets
 from arr.app import LYRICS, LYRICS_TIMES, app
+from arr.commands._common import count_in_bars, song_bars
 from arr.commands._screen import song_chart
 from arr.project import Project, ProjectError
 
@@ -76,6 +77,18 @@ def song_passages(p: Project) -> list[structure.Passage]:
     return passages
 
 
+def written(p: Project, passages: list[structure.Passage], key: str, shift: int) -> list[structure.Passage]:
+    """Les passages tels que le fichier les écrit : sans la levée, la dernière mesure complétée, après le décompte."""
+    out = cho.edges(passages, key, shift)
+    if not (lead := count_in_bars(p)) or not out:
+        return out
+    read = song_bars(p)
+    # Le temps des clics d'`arr play` ; sans analyse, celui de la première mesure.
+    start, end, beats, _ = out[0].bars[0]
+    beat = audio.period(read[0]) if read and len(read[0]) > 1 else (end - start) / beats
+    return cho.count_in(out, lead, beat)
+
+
 def written_bars(p: Project) -> list[tuple[float, float, int]]:
     """Les mesures telles que le fichier ChordPro les écrit : (début, fin, temps), la levée retirée.
 
@@ -84,7 +97,7 @@ def written_bars(p: Project) -> list[tuple[float, float, int]]:
     key, shift = played_key(p)
     passages = song_passages(p)
     cut = passages[-1].bars[-1][2]  # la dernière mesure, coupée par la fin de l'enregistrement
-    bars = [bar[:3] for passage in cho.edges(passages, key, shift) for bar in passage.bars]
+    bars = [bar[:3] for passage in written(p, passages, key, shift) for bar in passage.bars]
     if bars and bars[-1][2] != cut:  # complétée sur le papier : son tempo reste celui joué
         start, end, beats = bars[-1]
         bars[-1] = (start, start + (end - start) * beats / cut, beats)
@@ -96,9 +109,11 @@ def prepare(p: Project) -> tuple[dict, list[cho.Block], int, list[str], str]:
     passages = song_passages(p)
     key, shift = played_key(p)
     words, warnings, source = song_lyrics(p, passages)
-    passages = cho.edges(passages, key, shift)
+    passages = written(p, passages, key, shift)
     blocks = cho.layout(passages, words, key, shift)
-    warnings += [f"{b.name} : aucun accord — relis la transcription" for b in blocks if not b.chords]
+    warnings += [
+        f"{b.name} : aucun accord — relis la transcription" for b in blocks if not b.chords and b.name != cho.COUNT_IN
+    ]
     head = {
         "project": p.root.name,
         "title": p.song.get("title", p.root.name),
@@ -108,6 +123,8 @@ def prepare(p: Project) -> tuple[dict, list[cho.Block], int, list[str], str]:
         "duration": cho.duration(passages),
     }
     sources = f"structure de l'original · accords de la transcription · {source}"
+    if lead := count_in_bars(p):
+        sources = f"décompte de {lead} mesure{'s' if lead > 1 else ''} · {sources}"
     if (neck := neck_setting()) and (lines := cho.neck(key, *neck)):
         head["neck"] = lines
         sources += f" · rappel du manche {' '.join(neck[0])}, {neck[1]} cases"

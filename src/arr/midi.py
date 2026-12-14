@@ -219,7 +219,7 @@ IDLE = 0.005  # attente du fil d'envoi quand rien n'est dû
 
 
 def clock_plan(
-    bars: list[tuple[float, float, int]], ranges: list[tuple[float, float]], since: float = 0.0
+    bars: list[tuple[float, float, int]], ranges: list[tuple[float, float]], since: float = 0.0, lead: int = 0
 ) -> list[tuple[float, int | None]]:
     """Les tops d'horloge d'une lecture : (instant dans le morceau joué, numéro du top depuis la mesure 1).
 
@@ -229,27 +229,33 @@ def clock_plan(
     temps, répartis également : l'horloge suit le tempo de l'enregistrement. Avant la mesure 1
     (levée, intro, décompte), les tops gardent la période de leurs voisins et n'ont pas de numéro :
     ils ne donnent que le tempo.
+
+    `lead` : les premières mesures de `bars` sont le décompte du groupe, souvent avant le début
+    de l'enregistrement. Leurs tops sont numérotés là où les clics du décompte les jouent, devant
+    la première plage : Start tombe alors sur son premier temps.
     """
     song, pulse = [], 0
-    for start, end, beats in bars:
+    for i, (start, end, beats) in enumerate(bars):
         count = PULSES * beats
-        song += [(start + (end - start) * k / count, pulse + k) for k in range(count)]
+        song += [(start + (end - start) * k / count, pulse + k, i < lead) for k in range(count)]
         pulse += count
     if len(song) < 2:
         return []
     first, period = song[0][0], song[1][0] - song[0][0]
     plan: list[tuple[float, int | None]] = []
     offset = 0.0
-    for lo, hi in ranges:
+    for j, (lo, hi) in enumerate(ranges):
         before = int((first - lo) / period + EDGE) if lo < first else 0
         ticks = [(first - k * period, None) for k in range(before, 0, -1)]
-        ticks += [(t, n) for t, n in song if lo - EDGE <= t < hi - EDGE]
+        # Le décompte joué devant la première plage : ses tops, une demi-période de marge.
+        counted = lo + since - period / 2 if j == 0 else lo
+        ticks += [(t, n) for t, n, counting in song if (counted if counting else lo - EDGE) <= t < hi - EDGE]
         plan += [(offset + t - lo, n) for t, n in ticks]
         offset += hi - lo
     if len(plan) > 1:
         start, step = plan[0][0], plan[1][0] - plan[0][0]
-        lead = int((start - since) / step + EDGE)
-        plan = [(start - k * step, None) for k in range(lead, 0, -1)] + plan
+        lead_ticks = int((start - since) / step + EDGE)
+        plan = [(start - k * step, None) for k in range(lead_ticks, 0, -1)] + plan
     return plan
 
 

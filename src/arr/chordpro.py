@@ -20,6 +20,7 @@ from arr.structure import Passage
 
 PER_LINE = 4
 NO_CHORD = "N.C."  # le « pas d'accord » que reconnaît ChordPro
+COUNT_IN = "Décompte"  # le nom du passage de décompte, en tête du fichier
 CELL = 3  # largeur d'une case du rappel du manche
 TONIC = "■"
 # demi-tons au-dessus de la tonique : (pentatonique, les deux autres notes de la gamme)
@@ -86,6 +87,21 @@ def edges(passages: list[Passage], key: str, shift: int) -> list[Passage]:
     out = [p for p in out if p.bars]
     out[0].cue = " · ".join(filter(None, [cue, out[0].cue]))
     return out
+
+
+def count_in(passages: list[Passage], bars: int, beat: float) -> list[Passage]:
+    """Les passages précédés du décompte du groupe : `bars` mesures vides de `beat` secondes par temps.
+
+    Le décompte finit sur la première barre du morceau, comme les clics d'`arr play` : une levée
+    tombe dans sa dernière mesure. Il n'a pas de section, donc pas de paroles.
+    """
+    if not bars or not passages:
+        return passages
+    usual, first = meter(passages), passages[0].bars[0][0]
+    length = usual * beat
+    starts = [first - (bars - k) * length for k in range(bars)]
+    lead = [(s, s + length, usual, [(0, usual, "N", s, s + length)]) for s in starts]
+    return [Passage(COUNT_IN, lead), *passages]
 
 
 def rows(bars: list[tuple]) -> list[tuple[int, list[tuple]]]:

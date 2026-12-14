@@ -86,8 +86,36 @@ comme namfoop, le suit sans réglage ; choisissez-y d'abord le morceau.
 
 - Les mesures sont celles du fichier ChordPro : la mesure 1 est la première mesure pleine,
   la levée n'en fait pas partie. Pendant le décompte et la levée, l'horloge ne donne que le tempo.
+- Un morceau qui a le décompte du groupe (ci-dessous) le joue depuis le début, et Start part
+  sur son premier temps, comme celui du batteur sur scène.
 - `--clock` a besoin des mesures du morceau : `arr transcribe` d'abord. Une prise brute
   (`arr play t001`) n'est pas calée sur l'original et refuse l'horloge.
+
+### Jouer sur la structure du batteur, décompte compris
+
+```
+arr sections set --count-in 2 "intro:3-6 couplet:7-14 pre-chorus:15-18 chorus:19-26"
+arr sections list                        # décompte mes. 1-2, puis les sections du batteur
+arr play --clock                         # deux mesures de clics, Start sur le premier temps
+arr chordpro                             # le .cho commence par le passage « Décompte »
+```
+
+Quand le batteur tient le clic, il compte souvent deux mesures avant le morceau, et son logiciel
+envoie Start au premier temps de ce décompte : le prompteur y pose la mesure 1. `--count-in 2`
+le dit à arr une fois pour toutes ; il est gardé dans `song.toml`, et une nouvelle transcription
+le garde.
+
+- **Les numéros du batteur se tapent tels quels** : les mesures 1 et 2 sont le décompte, le
+  morceau commence à la mesure 3. `arr sections list`, `arr lyrics show`, `arr review` et le
+  prompteur comptent tous de la même façon, sur les mesures de la grille d'accords.
+- **Le fichier ChordPro commence par un passage « Décompte »** de mesures vides. Une levée tombe
+  dans sa dernière mesure : elle reste un rappel au-dessus du premier passage.
+- **`arr play` joue le décompte** dès qu'il part du début ; `--count-in` en donne un autre,
+  `--count-in 0` aucun : avec `--clock`, le prompteur se pose alors sur la mesure où commence la
+  lecture. Une lecture par sections (`-s`) n'a pas de décompte sans `--count-in`.
+- `--count-in 0` sur `arr sections set` retire le décompte.
+- La section posée sur la première mesure du morceau commence au début de l'enregistrement :
+  sa levée se joue avec elle.
 
 ## S'enregistrer sur le morceau
 

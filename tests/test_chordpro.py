@@ -314,6 +314,40 @@ def test_the_midi_clock_counts_the_bars_the_file_writes(tmp_path, monkeypatch):
     assert bars[0][:2] == (0.0, 2.0) and all(beats == 4 for _, _, beats in bars)
 
 
+def test_the_bands_count_in_opens_the_file_and_the_clock(tmp_path, monkeypatch):
+    from arr.commands.chordpro import written_bars
+
+    p = transcribed(tmp_path, monkeypatch)
+    p.song["count_in"] = 2
+    p.save()
+    (p.root / "lyrics.txt").write_text("[Verse]\nOn roule de nuit\n\n[Chorus]\nJusqu'au matin\n")
+    out = runner.invoke(app, ["chordpro"]).output
+    written = (p.root / "export/night-drive.cho").read_text()
+    count_in = '{start_of_grid label="Décompte" shape="2x4"}\n| N.C. . . . | N.C. . . . |\n{end_of_grid}\n'
+    assert count_in in written and written.index(count_in) < written.index('label="Couplet 1"')
+    assert "| N.C. . Dm . | On roule de nuit" in written  # les paroles restent à leur passage
+    assert "décompte de 2 mesures" in out and "4 mesures" in out and "aucun accord" not in out
+    # le décompte finit sur la mesure 1 du morceau, au tempo des clics ; il est la mesure 1 de l'horloge
+    bars = written_bars(p)
+    assert bars[:3] == [(-4.0, -2.0, 4), (-2.0, 0.0, 4), (0.0, 2.0, 4)]
+
+
+def test_a_pickup_falls_in_the_last_bar_of_the_count_in(tmp_path, monkeypatch):
+    from arr.commands.chordpro import written_bars
+
+    p = transcribed(tmp_path, monkeypatch)
+    p.song.update(count_in=1, duration=7.0)
+    p.set_sections([Section("verse", 0.0, 3.0), Section("chorus", 3.0, 7.0)])
+    p.save()
+    # une levée de deux temps : la mesure 1 commence à 1 s
+    grid = {"beats": [0.5 * i for i in range(14)], "downbeats": [1.0, 3.0, 5.0]}
+    (p.root / "analysis.json").write_text(json.dumps(grid))
+    assert runner.invoke(app, ["chordpro"]).exit_code == 0
+    written = (p.root / "export/night-drive.cho").read_text()
+    assert written.index('label="Décompte"') < written.index("{comment: levée de 2 temps")
+    assert written_bars(p)[:2] == [(-1.0, 1.0, 4), (1.0, 3.0, 4)]
+
+
 def test_beats_heard_twice_do_not_break_the_steady_meter_of_the_file(tmp_path, monkeypatch):
     p = transcribed(tmp_path, monkeypatch)
     beats = [0.5 * i for i in range(96)]

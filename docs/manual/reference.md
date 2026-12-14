@@ -38,7 +38,7 @@ des explications et des exemples, voir les autres pages du [manuel](README.md).
 - [`arr doctor`](#arr-doctor) : Vérifie la carte Intel Arc et la présence des modèles.
 - [`arr sections set`](#arr-sections-set) : Définit les sections en numéros de mesure (inclusifs, à partir de 1).
 - [`arr sections snap`](#arr-sections-snap) : Pose les bornes des sections sur les barres de mesure, pour des boucles qui retombent juste.
-- [`arr sections list`](#arr-sections-list) : Affiche les sections.
+- [`arr sections list`](#arr-sections-list) : Affiche les sections : leurs mesures, comptées comme sur la grille et le prompteur, et leurs instants.
 - [`arr lyrics fetch`](#arr-lyrics-fetch) : Télécharge les paroles depuis LRCLIB et les range par section dans lyrics.txt.
 - [`arr lyrics show`](#arr-lyrics-show) : Montre les paroles section par section, chaque ligne avec la mesure où elle commence.
 - [`arr set new`](#arr-set-new) : Crée une setlist, à lancer depuis le dossier qui contient les projets.
@@ -335,7 +335,7 @@ Espace met en pause et reprend ; flèche gauche revient à la mesure d'avant, fl
 
 Une mesure marquée « ? » sur la grille est une mesure dont `arr` n'est pas sûr du compte : d saute au prochain passage douteux. La marque ne change ni la grille ni le fichier du prompteur ; elle part quand `arr review` a jugé le passage bon.
 
-Avec --clock, un prompteur de scène sur le même ordinateur (namfoop) suit la lecture : l'horloge donne le tempo dès le décompte, Start part sur la mesure 1 du fichier ChordPro, la position suit les sections, les flèches et la boucle, la pause envoie Stop.
+Avec --clock, un prompteur de scène sur le même ordinateur (namfoop) suit la lecture : l'horloge donne le tempo dès le décompte, Start part sur la mesure 1 du fichier ChordPro, la position suit les sections, les flèches et la boucle, la pause envoie Stop. Avec le décompte du groupe, la mesure 1 est son premier temps : Start part avec lui, comme sur scène.
 
 | Argument | Défaut | Rôle |
 |---|---|---|
@@ -348,7 +348,7 @@ Avec --clock, un prompteur de scène sur le même ordinateur (namfoop) suit la l
 | `--only`, `-o` |  | Mix de ces seules pistes. (répétable) |
 | `--section`, `-s` |  | Sections à jouer, enchaînées dans l'ordre donné : -s verse,chorus ou -s verse -s chorus. (répétable) |
 | `--loop`, `-l` | non | Rejoue en boucle jusqu'à Ctrl+C. |
-| `--count-in` | `0` | Mesures de décompte avant de commencer (pas à chaque boucle). |
+| `--count-in` |  | Mesures de décompte avant de commencer (pas à chaque boucle) ; par défaut celui du morceau (arr sections set --count-in) quand la lecture part du début, sinon aucun. |
 | `--clock` | non | Envoie l'horloge et le transport MIDI sur le port « arr:transport » : un prompteur de scène suit le morceau. |
 
 ## `arr review`
@@ -538,14 +538,20 @@ Vérifie la carte Intel Arc et la présence des modèles.
 ## `arr sections set`
 
 ```
-arr sections set SPEC
+arr sections set [OPTIONS] SPEC
 ```
 
 Définit les sections en numéros de mesure (inclusifs, à partir de 1).
 
+Les numéros sont ceux de la grille d'accords et du prompteur. Avec un décompte, gardé dans song.toml, la mesure 1 est son premier temps : les numéros d'un batteur qui compte son décompte se tapent tels quels. La section qui commence sur la première mesure du morceau prend aussi ce qui la précède (la levée).
+
 | Argument | Défaut | Rôle |
 |---|---|---|
 | `SPEC` | obligatoire | Ex. "intro:1-8 couplet:9-24 refrain:25-40". |
+
+| Option | Défaut | Rôle |
+|---|---|---|
+| `--count-in` |  | Mesures de décompte du groupe avant le morceau : les numéros les comptent (intro:3-6 après 2). 0 le retire. |
 
 ## `arr sections snap`
 
@@ -563,7 +569,7 @@ Pose les bornes des sections sur les barres de mesure, pour des boucles qui reto
 arr sections list
 ```
 
-Affiche les sections.
+Affiche les sections : leurs mesures, comptées comme sur la grille et le prompteur, et leurs instants.
 
 ## `arr lyrics fetch`
 

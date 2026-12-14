@@ -6,7 +6,9 @@ choix, dans `docs/decisions/`.
 
 ## Modèle de projet
 
-- `song.toml` : `[song]`, `[[sections]]` (name, start, end), `[tracks.<nom>]` (active, gain, mute).
+- `song.toml` : `[song]` (dont `count_in`, le décompte du groupe en mesures, et `sections = "set"`
+  quand les sections ont été posées à la main), `[[sections]]` (name, start, end),
+  `[tracks.<nom>]` (active, gain, mute).
 - **Prises** : `takes/tNNN.flac` + `.json` (model, engine, mode, style, seed) ; `new_take()`
   réserve le nom.
 - **Pistes** : `tracks/<nom>/vNNN.flac` + `.json`, créées par `add_track()`. Stems de
