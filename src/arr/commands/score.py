@@ -11,6 +11,9 @@ from arr.app import LYRICS, LYRICS_TIMES, ORIGINAL, SCORE, app, lyrics_app, sect
 from arr.commands._common import downbeats, read_grid, reference, review_line, save_analysis
 from arr.project import Project, ProjectError, Section
 
+# `[song] sections` dans song.toml : les sections viennent d'`arr sections set`, pas de la transcription.
+BY_HAND = "set"
+
 
 @app.command()
 def analyze() -> None:
@@ -37,8 +40,15 @@ def analyze() -> None:
 
 
 @app.command()
-def transcribe() -> None:
+def transcribe(
+    sections: bool = typer.Option(
+        False, "--sections", help="Reprend les sections détectées, même si tu as posé les tiennes."
+    ),
+) -> None:
     """Transcrit l'original en partition : mélodie, accords, tempo, tonalité, sections.
+
+    Les sections posées à la main (`arr sections set`) sont gardées telles quelles ; seule une
+    transcription avec --sections les remplace par celles qu'elle détecte.
 
     La dernière ligne dit combien de passages restent à relire (`arr review`).
     """
@@ -75,11 +85,19 @@ def transcribe() -> None:
     transcription.set_tempo(out, bpm)
     save_analysis(p, *detected, heard)
     p.song.update(bpm=bpm, key=info["key"], duration=round(audio.duration(original), 3))
-    p.set_sections([Section(*s) for s in measure.snap_sections(info["sections"], downbeats)])
+    kept = bool(p.sections) and p.song.get("sections") == BY_HAND and not sections
+    if not kept:
+        p.song.pop("sections", None)
+        p.set_sections([Section(*s) for s in measure.snap_sections(info["sections"], downbeats)])
     p.save()
     written = f"  -> {SCORE}" if "missing" not in done else ""
     typer.echo(f"bpm {bpm}  tonalité {info['key']}  {len(downbeats)} mesures{written}")
     sections_list()
+    if kept:
+        typer.secho(
+            "sections gardées : tu les as posées à la main ; arr transcribe --sections reprend celles détectées",
+            fg="yellow",
+        )
     typer.echo(review_line(p))
 
 
@@ -181,6 +199,7 @@ def sections_set(spec: str = typer.Argument(..., help='Ex. "intro:1-8 couplet:9-
             raise ProjectError(f"{item} : les mesures vont de 1 à {len(bars)}")
         out.append(Section(name, round(bars[first - 1], 3), round(ends[last - 1], 3)))
     p.set_sections(out)
+    p.song["sections"] = BY_HAND  # arr transcribe les garde
     p.save()
     sections_list()
 

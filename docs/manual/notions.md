@@ -55,7 +55,8 @@ Les parties du morceau (`intro`, `verse`, `chorus`...), chacune avec un début e
 secondes. `arr transcribe` les trouve et pose leurs bornes sur les barres de mesure ; deux
 parties de même nom sont numérotées (`chorus`, `chorus2`). `arr sections set` les redéfinit
 en numéros de mesure, `arr sections snap` remet celles d'un projet plus ancien sur les
-mesures. Elles servent à `arr play -s` et au rangement des paroles.
+mesures. Des sections posées à la main restent : une nouvelle transcription les garde, sauf
+avec `arr transcribe --sections`. Elles servent à `arr play -s` et au rangement des paroles.
 
 ## La partition et les paroles
 

@@ -128,12 +128,18 @@ Garde aussi ce que le détecteur entendait entre les temps : un temps manqué da
 ## `arr transcribe`
 
 ```
-arr transcribe
+arr transcribe [OPTIONS]
 ```
 
 Transcrit l'original en partition : mélodie, accords, tempo, tonalité, sections.
 
+Les sections posées à la main (`arr sections set`) sont gardées telles quelles ; seule une transcription avec --sections les remplace par celles qu'elle détecte.
+
 La dernière ligne dit combien de passages restent à relire (`arr review`).
+
+| Option | Défaut | Rôle |
+|---|---|---|
+| `--sections` | non | Reprend les sections détectées, même si tu as posé les tiennes. |
 
 ## `arr render`
 
