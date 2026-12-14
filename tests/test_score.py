@@ -32,6 +32,39 @@ def test_transcribe_fills_song_sections_and_beats(tmp_path, monkeypatch):
     )  # les mesures viennent de la transcription
 
 
+def test_transcribe_keeps_the_sections_set_by_hand(tmp_path, monkeypatch):
+    song_project(tmp_path, monkeypatch)
+    assert runner.invoke(app, ["transcribe"]).exit_code == 0
+    assert runner.invoke(app, ["sections", "set", "intro:1-1 couplet:2-2"]).exit_code == 0
+    mine = Project.find().sections
+    assert Project.find().song["sections"] == "set"
+
+    result = runner.invoke(app, ["transcribe"])
+    assert result.exit_code == 0, result.output
+    p = Project.find()
+    assert p.sections == mine and p.song["bpm"] == 120  # le reste est bien rafraîchi
+    assert "sections gardées" in result.output and "--sections" in result.output
+
+    result = runner.invoke(app, ["transcribe", "--sections"])
+    assert result.exit_code == 0, result.output
+    p = Project.find()
+    assert [s.name for s in p.sections] == ["intro", "chorus", "chorus2"] and "sections" not in p.song
+    assert "sections gardées" not in result.output
+
+
+def test_transcribe_replaces_detected_sections_and_snap_keeps_them_mine(tmp_path, monkeypatch):
+    p = song_project(tmp_path, monkeypatch)
+    p.set_sections([Section("old", 0.0, 4.0)])
+    p.save()
+    assert runner.invoke(app, ["transcribe"]).exit_code == 0
+    assert [s.name for s in Project.find().sections] == ["intro", "chorus", "chorus2"]
+
+    assert runner.invoke(app, ["sections", "set", "a:1-1 b:2-2"]).exit_code == 0
+    assert runner.invoke(app, ["sections", "snap"]).exit_code == 0
+    assert Project.find().song["sections"] == "set"
+    assert [s.name for s in Project.find().sections] == ["a", "b"]
+
+
 def fake_sheetsage2(monkeypatch, tmp_path, *, error=None, repair_error=None, code=0, labs=True):
     """SheetSage2 en sous-processus, remplacé : il écrit ses fichiers, et repair.json s'il a refusé la partition."""
     import subprocess
