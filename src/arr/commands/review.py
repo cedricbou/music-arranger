@@ -10,6 +10,7 @@ from arr import audio
 from arr import review as layer
 from arr.app import app
 from arr.commands._common import (
+    count_in_bars,
     detected_grid,
     lead_in,
     reference,
@@ -215,6 +216,7 @@ def review(
         if one is None:
             raise ProjectError(f"aucune mesure ne commence dans {section}")
         one.start = min(one.start, start)  # dès le début de la section : ce qui précède sa première barre s'entend
+        one.first += count_in_bars(p)  # numérotée comme partout, décompte compris
         return [one]
 
     todo = chosen() if section else found

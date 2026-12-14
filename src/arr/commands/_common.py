@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -15,6 +16,8 @@ import typer
 from arr import audio, grid, review, truth
 from arr.app import ANALYSIS, FRAMES, ORIGINAL
 from arr.project import Project, ProjectError
+
+COUNT_IN = "count_in"  # [song] de song.toml : les mesures de décompte du groupe, avant la mesure 1
 
 
 def reference(p: Project) -> Path:
@@ -118,6 +121,23 @@ def song_bars(p: Project, more: tuple = ()) -> Optional[tuple[list[float], list[
     return review.fix_grid(read[0], bars, [*song_fixes(p, read[0]), *more])
 
 
+def count_in_bars(p: Project) -> int:
+    """Les mesures de décompte du groupe, comptées avant la mesure 1 du morceau : `[song] count_in`, 0 sans."""
+    return int(p.song.get(COUNT_IN) or 0)
+
+
+def numbered_bars(p: Project) -> list[float]:
+    """Le début de chaque mesure de la grille d'`arr play`, la première étant la mesure 1 du prompteur.
+
+    Toutes les commandes numérotent les mesures d'ici, décalées du décompte (`count_in_bars`) :
+    la mesure n est `numbered_bars(p)[n - 1 - count_in_bars(p)]`.
+    """
+    read = song_bars(p)
+    if not read or not read[1]:
+        raise ProjectError("pas d'analyse (lance `arr analyze`)")
+    return read[1]
+
+
 def song_chord_fixes(p: Project) -> list:
     """Les accords corrigés par le musicien dans `arr review`, de la plus ancienne correction à la plus récente."""
     return review.chord_fixes(p)
@@ -151,7 +171,9 @@ def song_passages(p: Project) -> Optional[list[review.Passage]]:
         return None
     end = max(float(p.song.get("duration") or 0.0), read[0][-1] if read[0] else 0.0)
     fixes = [*song_fixes(p, detected_grid(p)[0]), *review.chord_fixes(p)]
-    return review.passages(review.measures(*read), found, review.right_bars(p), end, fixes)
+    lead = count_in_bars(p)
+    found = review.passages(review.measures(*read), found, review.right_bars(p), end, fixes)
+    return [replace(passage, first=passage.first + lead) for passage in found]
 
 
 def tempo_question(p: Project) -> Optional[dict]:
@@ -197,12 +219,13 @@ def original_beats(p: Project) -> Optional[list[float]]:
     return grid[0] if (grid := song_grid(p)) else None
 
 
-def lead_in(backing: np.ndarray, ticks: list[tuple[float, bool]]) -> tuple[np.ndarray, int]:
+def lead_in(backing: np.ndarray, ticks: list[tuple[float, bool]], before: float = 0.0) -> tuple[np.ndarray, int]:
     """Ajoute les clics à `backing`, précédé du silence qu'il faut pour ceux d'avant son début.
 
-    Renvoie le playback et la longueur de ce silence, en échantillons.
+    `before` : des secondes de silence en plus devant le premier clic. Renvoie le playback et la
+    longueur de ce silence, en échantillons.
     """
-    pad = max(0.0, -min((t for t, _ in ticks), default=0.0))
+    pad = max(0.0, before - min((t for t, _ in ticks), default=0.0))
     lead = np.zeros((int(round(pad * audio.SR)), 2), np.float32)
     return audio.add_clicks(np.concatenate([lead, backing]), [(t + pad, accent) for t, accent in ticks]), len(lead)
 

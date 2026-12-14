@@ -230,6 +230,20 @@ def test_count_in_and_pickup_only_give_the_tempo_then_bar_1_starts():
     assert max(steps) == pytest.approx(min(steps))  # un seul tempo, du décompte au morceau
 
 
+def test_the_bands_count_in_is_bar_1_and_start_falls_on_its_first_beat():
+    # deux mesures de décompte avant l'enregistrement, qui commence sur la mesure 3
+    bars = bars_4_4(2, start=-4.0) + bars_4_4(2)
+    # le décompte joué, précédé d'un temps d'horloge seule : Start sur son premier temps
+    plan = midi.clock_plan(bars, [(0.0, 4.0)], since=-4.5, lead=2)
+    assert plan[0] == (pytest.approx(-4.5), None) and plan[23][1] is None
+    assert plan[24] == (pytest.approx(-4.0), 0) and plan[24 + 192] == (pytest.approx(0.0), 192)
+    # sans décompte joué, la lecture part sur la mesure 3 : sa position, puis Continue
+    assert midi.clock_plan(bars, [(0.0, 4.0)], lead=2)[0] == (0.0, 192)
+    # en partant d'une section, le décompte du groupe ne se numérote pas : il est au début du morceau
+    plan = midi.clock_plan(bars, [(2.0, 4.0)], since=-2.0, lead=2)
+    assert all(n is None for _, n in plan[:96]) and plan[96] == (pytest.approx(0.0), 288)
+
+
 def test_sections_played_out_of_order_carry_their_position():
     bars = bars_4_4(12)
     plan = midi.clock_plan(bars, [(16.0, 20.0), (0.0, 2.0)])  # mesures 9-10, puis la mesure 1

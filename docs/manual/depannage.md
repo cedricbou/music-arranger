@@ -41,6 +41,10 @@ les trois commandes de diagnostic.
 | `rien n'a été enregistré sur ce canal : la prise n'est pas gardée` | l'instrument n'est pas sur ce canal, ou le gain est à zéro | `arr levels`, puis `--channel N` ou `input.channels` |
 | ma prise est en retard sur le morceau | latence non mesurée | `arr calibrate` |
 | `rien n'est revenu sur l'entrée` pendant `arr calibrate` | la sortie ne revient sur aucune entrée | relier une sortie à l'entrée, ou `--channel` vers la voie où revient le son |
+| `… : les mesures du morceau vont de 3 à … ; 1 à 2 : le décompte` (`arr sections set`) | le morceau a un décompte, et une section commence dedans ou après la dernière mesure | les mesures du décompte ne sont pas une section : commencer à la mesure qui suit ; `--count-in 0` pour retirer le décompte |
+| `… : écris nom:début-fin en numéros de mesure` (`arr sections set`) | une section sans nom ou sans numéros | `refrain:25-32`, ou `refrain:25` pour une seule mesure |
+| `--count-in : un nombre de mesures, 0 pour aucun décompte` (`arr sections set`) | un décompte négatif | `--count-in 2`, ou `--count-in 0` |
+| le prompteur a deux mesures d'avance sur le batteur | le batteur compte un décompte que le morceau n'a pas | `arr sections set --count-in 2 "…"` avec ses numéros, puis `arr chordpro` |
 | `pas de sections (arr transcribe ou arr sections set)` | le projet n'a pas encore de sections | `arr transcribe`, ou les poser à la main avec `arr sections set` |
 | `pas de décompte : le tempo est inconnu` | le projet n'a pas encore de grille de temps | `arr transcribe` ou `arr analyze` |
 | le décompte tombe sur la musique | la section ne commence pas sur un temps fort | `arr sections snap`, ou redéfinir les sections en mesures : `arr sections set` |

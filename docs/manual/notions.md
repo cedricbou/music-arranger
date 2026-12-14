@@ -58,6 +58,10 @@ en numéros de mesure, `arr sections snap` remet celles d'un projet plus ancien 
 mesures. Des sections posées à la main restent : une nouvelle transcription les garde, sauf
 avec `arr transcribe --sections`. Elles servent à `arr play -s` et au rangement des paroles.
 
+Les mesures se numérotent sur la grille d'accords, la mesure 1 étant la première mesure pleine.
+Un morceau peut avoir le décompte du groupe (`arr sections set --count-in 2`) : ses mesures
+viennent alors en premier, et le morceau commence à la mesure 3, partout.
+
 ## La partition et les paroles
 
 `arr transcribe` écrit `score/score.abc` : la mélodie, les accords, le tempo et la tonalité,

@@ -159,6 +159,15 @@ def test_review_a_section_of_my_choice(tmp_path, monkeypatch):
     assert list(song_doubts(p, mine=True)) == [4.0, 6.0]
     assert "inconnue" in str(runner.invoke(app, ["review", "-s", "bridge"]).exception)
 
+    # avec le décompte du groupe, les mesures se comptent depuis son premier temps
+    p.song["count_in"] = 2
+    p.save()
+    calls["positions"] = [0.0]
+    typing(monkeypatch, ["enter"])
+    assert "chorus · mes. 7 à 10" in runner.invoke(app, ["review", "-s", "chorus"]).output
+    typing(monkeypatch, ["enter", "enter"])
+    assert "verse · mes. 4 à 10" in runner.invoke(app, ["review"]).output  # les mesures 2 à 8 du morceau
+
 
 def test_a_judged_passage_loses_its_mark_in_play(tmp_path, monkeypatch):
     calls = fake_studio(monkeypatch, np.zeros((10, 2), np.float32))

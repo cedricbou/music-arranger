@@ -8,7 +8,15 @@ import typer
 
 from arr import audio
 from arr.app import LYRICS, LYRICS_TIMES, ORIGINAL, SCORE, app, lyrics_app, sections_app
-from arr.commands._common import downbeats, read_grid, reference, review_line, save_analysis
+from arr.commands._common import (
+    COUNT_IN,
+    count_in_bars,
+    numbered_bars,
+    read_grid,
+    reference,
+    review_line,
+    save_analysis,
+)
 from arr.project import Project, ProjectError, Section
 
 # `[song] sections` dans song.toml : les sections viennent d'`arr sections set`, pas de la transcription.
@@ -88,7 +96,7 @@ def transcribe(
     kept = bool(p.sections) and p.song.get("sections") == BY_HAND and not sections
     if not kept:
         p.song.pop("sections", None)
-        p.set_sections([Section(*s) for s in measure.snap_sections(info["sections"], downbeats)])
+        p.set_sections([Section(*s) for s in measure.snap_sections(info["sections"], numbered_bars(p))])
     p.save()
     written = f"  -> {SCORE}" if "missing" not in done else ""
     typer.echo(f"bpm {bpm}  tonalité {info['key']}  {len(downbeats)} mesures{written}")
@@ -149,7 +157,7 @@ def lyrics_fetch(
 @lyrics_app.command("show")
 def lyrics_show() -> None:
     """Montre les paroles section par section, chaque ligne avec la mesure où elle commence."""
-    from arr import grid, lyrics
+    from arr import lyrics
     from arr.engines.transcription import first_sung
 
     p = Project.find()
@@ -163,14 +171,14 @@ def lyrics_show() -> None:
         raise ProjectError(
             f"{LYRICS} a {found} balises pour {len(p.sections)} sections : une balise par section, dans l'ordre"
         )
-    bars = grid.steady_bars(downbeats(p))
+    bars, lead = numbered_bars(p), count_in_bars(p)
     untimed = 0
     for s, part in zip(p.sections, parts, strict=True):
         typer.secho(s.name, bold=True)
         for text, t in part:
             if t is None:
                 untimed += 1
-            where = "   —   " if t is None else f"mes. {max(1, sum(b <= t for b in bars)):<3}"
+            where = "   —   " if t is None else f"mes. {lead + max(1, sum(b <= t for b in bars)):<3}"
             typer.echo(f"  {where} {text}")
     total = sum(len(part) for part in parts)
     if not synced:
@@ -183,21 +191,44 @@ def lyrics_show() -> None:
 
 
 @sections_app.command("set")
-def sections_set(spec: str = typer.Argument(..., help='Ex. "intro:1-8 couplet:9-24 refrain:25-40".')) -> None:
-    """Définit les sections en numéros de mesure (inclusifs, à partir de 1)."""
-    from arr import grid
+def sections_set(
+    spec: str = typer.Argument(..., help='Ex. "intro:1-8 couplet:9-24 refrain:25-40".'),
+    count_in: Optional[int] = typer.Option(
+        None,
+        "--count-in",
+        help="Mesures de décompte du groupe avant le morceau : les numéros les comptent (intro:3-6 après 2). 0 le retire.",
+    ),
+) -> None:
+    """Définit les sections en numéros de mesure (inclusifs, à partir de 1).
 
+    Les numéros sont ceux de la grille d'accords et du prompteur. Avec un décompte, gardé dans
+    song.toml, la mesure 1 est son premier temps : les numéros d'un batteur qui compte son
+    décompte se tapent tels quels. La section qui commence sur la première mesure du morceau
+    prend aussi ce qui la précède (la levée).
+    """
     p = Project.find()
-    bars = grid.steady_bars(downbeats(p))
-    ends = bars[1:] + [p.song["duration"]]
+    if count_in is not None:
+        if count_in < 0:
+            raise ProjectError("--count-in : un nombre de mesures, 0 pour aucun décompte")
+        if count_in:
+            p.song[COUNT_IN] = count_in
+        else:
+            p.song.pop(COUNT_IN, None)
+    lead, bars = count_in_bars(p), numbered_bars(p)
+    ends = bars[1:] + [max(float(p.song.get("duration") or 0.0), bars[-1])]
+    first_bar, last_bar = lead + 1, lead + len(bars)
     out = []
     for item in spec.split():
         name, _, span = item.partition(":")
         first, _, last = span.partition("-")
+        if not name or not first.isdigit() or not (last or first).isdigit():
+            raise ProjectError(f"{item} : écris nom:début-fin en numéros de mesure, par exemple refrain:25-32")
         first, last = int(first), int(last or first)
-        if not 1 <= first <= last <= len(bars):
-            raise ProjectError(f"{item} : les mesures vont de 1 à {len(bars)}")
-        out.append(Section(name, round(bars[first - 1], 3), round(ends[last - 1], 3)))
+        if not first_bar <= first <= last <= last_bar:
+            counted = f" ; 1 à {lead} : le décompte" if lead else ""
+            raise ProjectError(f"{item} : les mesures du morceau vont de {first_bar} à {last_bar}{counted}")
+        start = 0.0 if first == first_bar else bars[first - first_bar]
+        out.append(Section(name, round(start, 3), round(ends[last - first_bar], 3)))
     p.set_sections(out)
     p.song["sections"] = BY_HAND  # arr transcribe les garde
     p.save()
@@ -217,7 +248,7 @@ def sections_snap() -> None:
     before = [(s.name, s.start, s.end) for s in p.sections]
     if not before:
         raise ProjectError("pas de sections (arr transcribe ou arr sections set)")
-    after = measure.snap_sections(before, downbeats(p))
+    after = measure.snap_sections(before, numbered_bars(p))
     p.set_sections([Section(*s) for s in after])
     p.save()
     sections_list()
@@ -230,7 +261,19 @@ def sections_snap() -> None:
 
 @sections_app.command("list")
 def sections_list() -> None:
-    """Affiche les sections."""
+    """Affiche les sections : leurs mesures, comptées comme sur la grille et le prompteur, et leurs instants."""
     p = Project.find()
+    try:
+        bars, lead = numbered_bars(p), count_in_bars(p)
+    except ProjectError:
+        bars, lead = [], 0
+    ends = bars[1:] + [max(float(p.song.get("duration") or 0.0), bars[-1])] if bars else []
+    if lead:
+        typer.echo(f"{'décompte':<12} {'mes. 1-' + str(lead):<12}")
     for s in p.sections:
-        typer.echo(f"{s.name:<12} {s.start:7.2f} s -> {s.end:7.2f} s")
+        # Les mesures d'une section sont celles dont le milieu tombe dedans, comme sur la grille.
+        inside = [
+            lead + i + 1 for i, (a, b) in enumerate(zip(bars, ends, strict=True)) if s.start <= (a + b) / 2 < s.end
+        ]
+        where = (f"mes. {inside[0]}-{inside[-1]}" if len(inside) > 1 else f"mes. {inside[0]}") if inside else ""
+        typer.echo(f"{s.name:<12} {where:<12} {s.start:7.2f} s -> {s.end:7.2f} s")

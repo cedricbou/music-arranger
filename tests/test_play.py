@@ -469,6 +469,55 @@ def test_play_with_the_clock_drives_the_transport_on_the_bars_of_the_chordpro_fi
     assert result.exit_code != 0 and "ni horloge" in str(result.exception)
 
 
+def test_play_counts_the_bands_count_in_and_starts_the_prompter_on_it(tmp_path, monkeypatch):
+    from arr import midi
+    from arr.commands import chordpro
+
+    calls = fake_studio(monkeypatch, np.zeros((10, 2), np.float32))
+    p = Project.create(tmp_path / "song", "song")
+    add_track(p, "guitar", tone(110, 4.0, amp=0.1), {"op": "split"})
+    p.set_sections([Section("verse", 0.0, 2.0), Section("chorus", 2.0, 4.0)])
+    p.song["count_in"] = 2
+    p.save()
+    (p.root / "analysis.json").write_text(json.dumps({"beats": [0.5 * i for i in range(8)], "downbeats": [0.0, 2.0]}))
+    monkeypatch.chdir(p.root)
+    # le fichier ChordPro : deux mesures de décompte avant l'enregistrement, puis le morceau
+    written = [(-4.0, -2.0, 4), (-2.0, 0.0, 4), (0.0, 2.0, 4), (2.0, 4.0, 4)]
+    monkeypatch.setattr(chordpro, "written_bars", lambda p: written)
+    opened = []
+
+    class Transport:
+        def __init__(self, plan, where):
+            self.plan = plan
+            opened.append(self)
+
+        def heard(self, seconds, at, paused):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+    monkeypatch.setattr(midi, "Transport", Transport)
+
+    # depuis le début, le décompte du morceau se joue sans qu'on le demande
+    assert runner.invoke(app, ["play"]).exit_code == 0
+    assert len(calls["played"][-1]) == pytest.approx(audio.SR * 8.0, abs=2)  # 4 s de décompte, puis 4 s
+    # avec l'horloge : un temps d'horloge seule, puis Start sur le premier temps du décompte
+    assert runner.invoke(app, ["play", "--clock"]).exit_code == 0
+    plan = opened[-1].plan
+    assert plan[0] == (pytest.approx(-4.5), None) and plan[24] == (pytest.approx(-4.0), 0)
+    assert plan[24 + 192] == (pytest.approx(0.0), 192)
+    # --count-in 0 : la lecture part sur la mesure 3, sans clics
+    assert runner.invoke(app, ["play", "--clock", "--count-in", "0"]).exit_code == 0
+    assert opened[-1].plan[0] == (0.0, 192)
+    # une section : pas de décompte par défaut
+    assert runner.invoke(app, ["play", "-s", "chorus"]).exit_code == 0
+    assert len(calls["played"][-1]) == pytest.approx(audio.SR * 2.0, abs=2)
+
+
 def test_play_with_the_clock_needs_the_bars_of_the_chordpro_file(tmp_path, monkeypatch):
     fake_studio(monkeypatch, np.zeros((10, 2), np.float32))
     p = Project.create(tmp_path / "song", "song")

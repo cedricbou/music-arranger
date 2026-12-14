@@ -145,7 +145,9 @@ arr tracks bass                    # tes prises, versionnées ; arr pick pour ch
   affichés. Rien n'est jamais écrit dans la pédale.
 - **Prompteur de scène** : `arr play --clock --count-in 1` envoie l'horloge et le transport
   MIDI sur le port virtuel « arr:transport » ; un prompteur sur le même ordinateur (namfoop)
-  part sur la mesure 1 du fichier ChordPro et suit sections, flèches, boucle et pause.
+  part sur la mesure 1 du fichier ChordPro et suit sections, flèches, boucle et pause. Avec
+  le décompte du groupe (`arr sections set --count-in 2`), le fichier commence par ce
+  décompte et Start part sur son premier temps, comme celui du batteur sur scène.
 - **`arr calibrate`** joue six clics et les réenregistre sur le canal où revient le son de
   l'ordinateur (le 7), puis note le retard mesuré : aucun câble à ajouter. Sans calibration,
   `arr record` compense 21 ms, le minimum du système.
@@ -214,7 +216,7 @@ d'un instrument note à note.
 | `arr lyrics fetch [ARTISTE TITRE] [--force] [--times]` | paroles dans `lyrics.txt`, rangées par section, et l'instant de chaque ligne dans `lyrics.lrc` ; `--times` n'écrit que `lyrics.lrc` |
 | `arr lyrics show` | les paroles section par section, chaque ligne avec la mesure où elle est chantée |
 | `arr analyze` | temps et tempo seulement, en quelques secondes (sans partition) |
-| `arr sections list`, `arr sections set "intro:1-8 ..."`, `arr sections snap` | sections, en numéros de mesure ; `snap` pose celles d'un ancien projet sur les mesures |
+| `arr sections list`, `arr sections set "intro:1-8 ..."`, `arr sections snap` | sections, en numéros de mesure ; `--count-in 2` compte le décompte du groupe comme mesures 1 et 2 ; `snap` pose celles d'un ancien projet sur les mesures |
 
 ### Studio
 

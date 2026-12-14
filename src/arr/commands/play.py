@@ -9,11 +9,13 @@ import typer
 from arr import audio, midi
 from arr.app import app
 from arr.commands._common import (
+    count_in_bars,
     doubtful_passages,
     lead_in,
     load_track,
     mix_tracks,
     render_mix,
+    song_bars,
     song_doubts,
     song_grid,
 )
@@ -47,7 +49,12 @@ def play(
         help="Sections à jouer, enchaînées dans l'ordre donné : -s verse,chorus ou -s verse -s chorus.",
     ),
     loop: bool = typer.Option(False, "--loop", "-l", help="Rejoue en boucle jusqu'à Ctrl+C."),
-    bars: int = typer.Option(0, "--count-in", help="Mesures de décompte avant de commencer (pas à chaque boucle)."),
+    bars: Optional[int] = typer.Option(
+        None,
+        "--count-in",
+        help="Mesures de décompte avant de commencer (pas à chaque boucle) ; "
+        "par défaut celui du morceau (arr sections set --count-in) quand la lecture part du début, sinon aucun.",
+    ),
     clock: bool = typer.Option(
         False,
         "--clock",
@@ -68,10 +75,14 @@ def play(
 
     Avec --clock, un prompteur de scène sur le même ordinateur (namfoop) suit la lecture :
     l'horloge donne le tempo dès le décompte, Start part sur la mesure 1 du fichier ChordPro,
-    la position suit les sections, les flèches et la boucle, la pause envoie Stop.
+    la position suit les sections, les flèches et la boucle, la pause envoie Stop. Avec le
+    décompte du groupe, la mesure 1 est son premier temps : Start part avec lui, comme sur scène.
     """
     p = Project.find()
     sections = [name.strip() for given in sections for name in given.split(",") if name.strip()]
+    group = count_in_bars(p) if name not in p.takes() else 0  # le décompte écrit en tête du prompteur
+    if bars is None:
+        bars = 0 if sections else group
     ranges = [(s.start, s.end) for s in map(p.section, sections)]
     if name is None:
         path = render_mix(p, tuple(without), tuple(only))
@@ -92,13 +103,15 @@ def play(
     ticks: list[tuple[float, bool]] = []
     if bars:
         start = ranges[0][0] if ranges else 0.0
-        grid = song_grid(p) or ([], [])
+        grid = song_bars(p) or ([], [])  # le décompte finit sur la mesure 1 de la grille
         beats, strong = ([t - start for t in times if t >= start - 0.05] for times in grid)
         if len(beats) > 1:
             ticks = audio.count_in(beats, strong, bars)
         else:
             typer.secho("pas de décompte : le tempo est inconnu (arr transcribe ou arr analyze)", fg="yellow", err=True)
-    playback, _ = lead_in(body, ticks)
+    # Avant le Start du décompte, un temps d'horloge seule : le prompteur y prend le tempo.
+    beat = ticks[1][0] - ticks[0][0] if clock and group and not sections and len(ticks) > 1 else 0.0
+    playback, _ = lead_in(body, ticks, beat)
     lead = len(playback) - len(body)
     plan = []
     if clock:
@@ -108,7 +121,8 @@ def play(
             bars = written_bars(p)
         except ProjectError as e:
             raise ProjectError(f"pas d'horloge MIDI sans les mesures du fichier ChordPro : {e}")
-        plan = midi.clock_plan(bars, ranges or [(0.0, len(body) / audio.SR)], ticks[0][0] if ticks else 0.0)
+        since = ticks[0][0] - beat if ticks else 0.0
+        plan = midi.clock_plan(bars, ranges or [(0.0, len(body) / audio.SR)], since, group)
     marks = timeline(p, name, sections, ranges)
     take = name in p.takes()
     names, notes = [] if take else [name] if name else mix_tracks(p, tuple(without), tuple(only)), []

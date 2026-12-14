@@ -65,6 +65,40 @@ def test_transcribe_replaces_detected_sections_and_snap_keeps_them_mine(tmp_path
     assert [s.name for s in Project.find().sections] == ["a", "b"]
 
 
+def test_sections_count_the_drummers_count_in_bars(tmp_path, monkeypatch):
+    from arr import lyrics
+
+    p = song_project(tmp_path, monkeypatch)
+    synced = "[00:00.20] one\n[00:01.10] two\n[00:02.50] three\n"
+    monkeypatch.setattr(lyrics, "fetch", lambda artist, title: {"plainLyrics": "one", "syncedLyrics": synced})
+    assert runner.invoke(app, ["transcribe"]).exit_code == 0
+    result = runner.invoke(app, ["sections", "set", "--count-in", "2", "intro:3-3 refrain:4-6"])
+    assert result.exit_code == 0, result.output
+    p = Project.find()
+    assert p.song["count_in"] == 2
+    assert [(s.name, s.start, s.end) for s in p.sections] == [("intro", 0.0, 1.0), ("refrain", 1.0, 4.0)]
+    assert "décompte     mes. 1-2" in result.output
+    assert "intro        mes. 3 " in result.output and "refrain      mes. 4-6" in result.output
+
+    # les paroles se numérotent comme les sections
+    assert runner.invoke(app, ["lyrics", "fetch", "Artist", "Title"]).exit_code == 0
+    out = runner.invoke(app, ["lyrics", "show"]).output
+    assert "mes. 3   one" in out and "mes. 4   two" in out and "mes. 5   three" in out
+
+    # le décompte reste gardé : les numéros suivants le comptent ; il n'est pas une section
+    result = runner.invoke(app, ["sections", "set", "intro:1-3"])
+    assert result.exit_code != 0 and "vont de 3 à 6 ; 1 à 2 : le décompte" in str(result.exception)
+    assert runner.invoke(app, ["sections", "set", "a:3-4 b:5-6"]).exit_code == 0
+    assert runner.invoke(app, ["transcribe"]).exit_code == 0
+    assert Project.find().song["count_in"] == 2 and [s.name for s in Project.find().sections] == ["a", "b"]
+
+    # --count-in 0 le retire ; une spec mal écrite est refusée
+    assert runner.invoke(app, ["sections", "set", "--count-in", "0", "a:1-2 b:3-4"]).exit_code == 0
+    assert "count_in" not in Project.find().song
+    result = runner.invoke(app, ["sections", "set", "refrain"])
+    assert result.exit_code != 0 and "nom:début-fin" in str(result.exception)
+
+
 def fake_sheetsage2(monkeypatch, tmp_path, *, error=None, repair_error=None, code=0, labs=True):
     """SheetSage2 en sous-processus, remplacé : il écrit ses fichiers, et repair.json s'il a refusé la partition."""
     import subprocess

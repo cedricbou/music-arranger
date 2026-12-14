@@ -29,3 +29,4 @@ Une fiche par choix structurant : le contexte, ce qui a été essayé, les mesur
 | [017](017-temps-manques.md) | Un temps manqué par beat_this est comblé là où son activation en garde la trace ; `arr analyze` garde les activations |
 | [018](018-mesures-douteuses.md) | Une mesure où beat_this a entendu un temps faiblement est marquée dans `arr play` et relue dans `arr review`, jamais corrigée |
 | [019](019-couche-de-corrections.md) | Ce que le musicien décide d'un morceau vit dans `review/`, une version par décision, et s'applique à la lecture ; ses barres remplacent celles du détecteur dans le passage tapé, et là seulement |
+| [020](020-decompte-du-groupe.md) | Le décompte du groupe compte comme les premières mesures : une numérotation, un passage « Décompte » en tête du `.cho`, Start sur son premier temps |
